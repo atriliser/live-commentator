@@ -13,3 +13,4 @@ wheels/
 /data/
 .idea/
 .vscode/
+.env
