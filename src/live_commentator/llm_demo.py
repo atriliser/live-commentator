@@ -3,6 +3,8 @@ import os
 from google import genai
 from google.genai import types
 
+from live_commentator.gemini import is_publishable
+
 MODEL = os.environ["GEMINI_MODEL"]
 
 SYSTEM_INSTRUCTION = (
@@ -25,10 +27,14 @@ def main() -> None:
             ),
         ),
     )
-    print(response.text)
-    print(response.usage_metadata)
-    if response.candidates:
-        print(response.candidates[0].finish_reason)
+    finish_reason = (
+        response.candidates[0].finish_reason if response.candidates else None
+    )
+    if is_publishable(finish_reason):
+        print(response.text)
+        print(response.usage_metadata)
+    else:
+        print("skipped:", finish_reason)
 
 
 if __name__ == "__main__":
