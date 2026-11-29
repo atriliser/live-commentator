@@ -1,9 +1,16 @@
 import os
 from dataclasses import dataclass
 
+from google import genai
 from google.genai import types
 
-from live_commentator.pricing import ModelPrice, TokenUsage
+from live_commentator.commentary import Commentary
+from live_commentator.pricing import ModelPrice, TokenUsage, cost_usd
+
+SYSTEM_INSTRUCTION = (
+    "You are a live football commentator. "
+    "Write one short, energetic sentence about the match event."
+)
 
 
 @dataclass(frozen=True)
@@ -41,3 +48,42 @@ def read_usage(usage: types.GenerateContentResponseUsageMetadata | None) -> Toke
     )
 
     return TokenUsage(input_tokens, output_tokens, thinking_tokens)
+
+
+class GeminiCommentator:
+    def __init__(self, client: genai.Client, settings: GeminiSettings) -> None:
+        self._client = client
+        self._settings = settings
+
+    def comment_on(self, event: str, max_output_tokens: int = 200) -> Commentary | None:
+        response = self._client.models.generate_content(
+            model=self._settings.model,
+            contents=event,
+            config=types.GenerateContentConfig(
+                system_instruction=SYSTEM_INSTRUCTION,
+                max_output_tokens=max_output_tokens,
+                thinking_config=types.ThinkingConfig(
+                    thinking_level=types.ThinkingLevel.MINIMAL
+                ),
+            ),
+        )
+
+        finish_reason = (
+            response.candidates[0].finish_reason if response.candidates else None
+        )
+        text = response.text
+        if not is_publishable(finish_reason) or text is None:
+            return None
+
+        usage = read_usage(response.usage_metadata)
+        return Commentary(
+            text=text,
+            model=self._settings.model,
+            usage=usage,
+            cost_usd=cost_usd(
+                usage.input_tokens,
+                usage.output_tokens,
+                usage.thinking_tokens,
+                self._settings.price,
+            ),
+        )
