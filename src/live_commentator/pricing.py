@@ -9,6 +9,13 @@ class ModelPrice:
     output_per_million: float
 
 
+@dataclass(frozen=True)
+class TokenUsage:
+    input_tokens: int
+    output_tokens: int
+    thinking_tokens: int
+
+
 def cost_usd(
     input_tokens: int,
     output_tokens: int,
