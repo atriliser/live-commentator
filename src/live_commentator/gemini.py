@@ -1,6 +1,25 @@
+import os
+from dataclasses import dataclass
+
 from google.genai import types
 
-from live_commentator.pricing import TokenUsage
+from live_commentator.pricing import ModelPrice, TokenUsage
+
+
+@dataclass(frozen=True)
+class GeminiSettings:
+    model: str
+    price: ModelPrice
+
+
+def load_gemini_settings() -> GeminiSettings:
+    return GeminiSettings(
+        model=os.environ["GEMINI_MODEL"],
+        price=ModelPrice(
+            input_per_million=float(os.environ["GEMINI_INPUT_PRICE_PER_MILLION"]),
+            output_per_million=float(os.environ["GEMINI_OUTPUT_PRICE_PER_MILLION"]),
+        ),
+    )
 
 
 def is_publishable(finish_reason: types.FinishReason | None) -> bool:
