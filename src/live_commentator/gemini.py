@@ -4,13 +4,14 @@ from dataclasses import dataclass
 from google import genai
 from google.genai import types
 
-from live_commentator.commentary import Commentary
+from live_commentator.commentary import Commentary, CommentaryDraft, parse_draft
 from live_commentator.pricing import ModelPrice, TokenUsage, cost_usd
 
 SYSTEM_INSTRUCTION = (
     "You are a live football commentator. "
-    "Write one short, energetic sentence about the match event."
+    "Comment on the match event and rate its importance."
 )
+RESPONSE_SCHEMA = CommentaryDraft.model_json_schema()
 
 
 @dataclass(frozen=True)
@@ -65,19 +66,25 @@ class GeminiCommentator:
                 thinking_config=types.ThinkingConfig(
                     thinking_level=types.ThinkingLevel.MINIMAL
                 ),
+                response_mime_type="application/json",
+                response_json_schema=RESPONSE_SCHEMA,
             ),
         )
 
         finish_reason = (
             response.candidates[0].finish_reason if response.candidates else None
         )
-        text = response.text
-        if not is_publishable(finish_reason) or text is None:
+        if not is_publishable(finish_reason):
+            return None
+
+        draft = parse_draft(response.text)
+        if draft is None:
             return None
 
         usage = read_usage(response.usage_metadata)
         return Commentary(
-            text=text,
+            text=draft.text,
+            importance=draft.importance,
             model=self._settings.model,
             usage=usage,
             cost_usd=cost_usd(
