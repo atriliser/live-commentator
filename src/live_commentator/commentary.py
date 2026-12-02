@@ -1,5 +1,7 @@
 from dataclasses import dataclass
 
+from pydantic import BaseModel, ConfigDict, Field
+
 from live_commentator.pricing import TokenUsage
 
 
@@ -9,3 +11,10 @@ class Commentary:
     model: str
     usage: TokenUsage
     cost_usd: float
+
+
+class CommentaryDraft(BaseModel):
+    model_config = ConfigDict(frozen=True)
+
+    text: str = Field(min_length=1)
+    importance: int = Field(ge=1, le=5)
