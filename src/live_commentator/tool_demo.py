@@ -2,25 +2,18 @@ from google import genai
 from google.genai import types
 
 from live_commentator.gemini import load_gemini_settings
+from live_commentator.tools import TOOL_DECLARATIONS, run_tool_call
 
-EVENT = "Minute 65. Kylian Mbappe (France) scores from 25 meters."
+EVENT = "Minute 65. Kylian Mbappe (France) scores from 25 meters. France 4 - 1 Croatia."
 
 SYSTEM_INSTRUCTION = (
     "You are a live football commentator. "
     "Write one short, energetic sentence about the match event. "
-    "Always mention the current score."
+    "Use the tools when a player's earlier contribution in this match "
+    "makes the comment better."
 )
 
-GET_SCORE_NAME = "get_score"
-
-GET_SCORE = types.FunctionDeclaration(
-    name=GET_SCORE_NAME,
-    description="Returns the current score of the match, including the latest event.",
-)
-
-
-def get_score() -> dict[str, int]:
-    return {"France": 4, "Croatia": 1}
+MAX_STEPS = 3
 
 
 def print_response(label: str, response: types.GenerateContentResponse) -> None:
@@ -41,46 +34,36 @@ def main() -> None:
         thinking_config=types.ThinkingConfig(
             thinking_level=types.ThinkingLevel.MINIMAL
         ),
-        tools=[types.Tool(function_declarations=[GET_SCORE])],
+        tools=[types.Tool(function_declarations=TOOL_DECLARATIONS)],
     )
 
     contents: list[types.ContentUnion] = [
         types.Content(role="user", parts=[types.Part(text=EVENT)]),
     ]
 
-    response = client.models.generate_content(
-        model=settings.model, contents=contents, config=config
-    )
-    print_response("request 1", response)
-
-    if not response.function_calls:
-        return
-
-    model_turn = response.candidates[0].content if response.candidates else None
-    if model_turn is None:
-        print("model asked for a tool but returned no content")
-        return
-
-    call = response.function_calls[0]
-    result = get_score()
-    print(f"tool call: {call.name}({call.args}) -> {result}")
-
-    contents.append(model_turn)
-    contents.append(
-        types.Content(
-            role="user",
-            parts=[
-                types.Part.from_function_response(
-                    name=GET_SCORE_NAME, response={"result": result}
-                )
-            ],
+    for step in range(1, MAX_STEPS + 1):
+        response = client.models.generate_content(
+            model=settings.model, contents=contents, config=config
         )
-    )
+        print_response(f"request {step}", response)
 
-    response = client.models.generate_content(
-        model=settings.model, contents=contents, config=config
-    )
-    print_response("request 2", response)
+        calls = response.function_calls
+        if not calls:
+            return
+
+        model_turn = response.candidates[0].content if response.candidates else None
+        if model_turn is None:
+            print("model asked for a tool but returned no content")
+            return
+        contents.append(model_turn)
+
+        parts = [run_tool_call(call) for call in calls]
+        for call, part in zip(calls, parts, strict=True):
+            result = part.function_response.response if part.function_response else None
+            print(f"tool call: {call.name}({call.args}) -> {result}")
+        contents.append(types.Content(role="user", parts=parts))
+
+    print(f"stopped: model still asks for tools after {MAX_STEPS} requests")
 
 
 if __name__ == "__main__":
