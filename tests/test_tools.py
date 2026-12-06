@@ -11,7 +11,7 @@ def test_run_tool_call_positive() -> None:
     part = run_tool_call(call)
     assert part.function_response is not None
     assert part.function_response.response == {
-        "result": {"player_name": "Kylian Mbappe", "goals": 1}
+        "result": {"player_name": "Kylian Mbappe", "goals_before_this_event": 0}
     }
 
 

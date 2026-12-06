@@ -6,10 +6,10 @@ from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 GET_PLAYER_STATS_NAME = "get_player_stats"
 
-# Голы в финале ЧМ-2018 к 65-й минуте, включая гол Мбаппе.
-# Пока захардкожено; настоящий подсчёт по событиям — Модуль 4.
+# Goals scored before the 65th-minute event (Mbappe's goal).
+# Hardcoded for now; real counting from events comes in Module 4.
 PLAYER_GOALS = {
-    "Kylian Mbappe": 1,
+    "Kylian Mbappe": 0,
     "Paul Pogba": 1,
     "Antoine Griezmann": 1,
     "Ivan Perisic": 1,
@@ -28,8 +28,8 @@ class PlayerStatsArgs(BaseModel):
 GET_PLAYER_STATS = types.FunctionDeclaration(
     name=GET_PLAYER_STATS_NAME,
     description=(
-        "Returns the player's statistics in this match so far, including the latest "
-        "event. Use it when the player's earlier contribution makes the comment better."
+        "Returns the player's statistics in this match so far. "
+        "Use it when the player's earlier contribution makes the comment better."
     ),
     parameters_json_schema=PlayerStatsArgs.model_json_schema(),
 )
@@ -42,7 +42,7 @@ def get_player_stats(args: dict[str, Any]) -> dict[str, Any]:
     goals = PLAYER_GOALS.get(parsed.player_name)
     if goals is None:
         return {"error": f"No stats for player: {parsed.player_name}"}
-    return {"player_name": parsed.player_name, "goals": goals}
+    return {"player_name": parsed.player_name, "goals_before_this_event": goals}
 
 
 TOOLS: dict[str, Callable[[dict[str, Any]], dict[str, Any]]] = {
