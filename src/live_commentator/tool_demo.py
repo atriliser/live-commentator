@@ -1,3 +1,5 @@
+import time
+
 from google import genai
 from google.genai import types
 
@@ -41,14 +43,19 @@ def main() -> None:
         types.Content(role="user", parts=[types.Part(text=EVENT)]),
     ]
 
+    start_loop = time.perf_counter()
+
     for step in range(1, MAX_STEPS + 1):
+        start = time.perf_counter()
         response = client.models.generate_content(
             model=settings.model, contents=contents, config=config
         )
+        print(f"request {step} took: {time.perf_counter() - start:.2f}s")
         print_response(f"request {step}", response)
 
         calls = response.function_calls
         if not calls:
+            print(f"Total: {time.perf_counter() - start_loop:.2f}s")
             return
 
         model_turn = response.candidates[0].content if response.candidates else None
