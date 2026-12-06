@@ -1,6 +1,40 @@
+import os
+from dataclasses import dataclass
+
+from openai import OpenAI
 from openai.types import CompletionUsage
 
-from live_commentator.pricing import TokenUsage
+from live_commentator.commentary import Commentary, parse_draft
+from live_commentator.gemini import RESPONSE_SCHEMA, SYSTEM_INSTRUCTION
+from live_commentator.pricing import ModelPrice, TokenUsage, cost_usd
+
+OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"
+
+
+@dataclass(frozen=True)
+class OpenRouterSettings:
+    model: str
+    price: ModelPrice
+
+
+def load_openrouter_settings() -> OpenRouterSettings:
+    return OpenRouterSettings(
+        model=os.environ["OPENROUTER_MODEL"],
+        price=ModelPrice(
+            input_per_million=float(os.environ["OPENROUTER_INPUT_PRICE_PER_MILLION"]),
+            output_per_million=float(os.environ["OPENROUTER_OUTPUT_PRICE_PER_MILLION"]),
+        ),
+    )
+
+
+def create_openrouter_client() -> OpenAI:
+    return OpenAI(
+        base_url=OPENROUTER_BASE_URL, api_key=os.environ["OPENROUTER_API_KEY"]
+    )
+
+
+def is_publishable(finish_reason: str | None) -> bool:
+    return finish_reason == "stop"
 
 
 def read_usage(usage: CompletionUsage | None) -> TokenUsage:
@@ -19,3 +53,45 @@ def read_usage(usage: CompletionUsage | None) -> TokenUsage:
         output_tokens=usage.completion_tokens - reasoning_tokens,
         thinking_tokens=reasoning_tokens,
     )
+
+
+class OpenRouterCommentator:
+    def __init__(self, client: OpenAI, settings: OpenRouterSettings) -> None:
+        self._client = client
+        self._settings = settings
+
+    def comment_on(self, event: str, max_output_tokens: int = 200) -> Commentary | None:
+        response = self._client.chat.completions.create(
+            model=self._settings.model,
+            messages=[
+                {"role": "system", "content": SYSTEM_INSTRUCTION},
+                {"role": "user", "content": event},
+            ],
+            max_tokens=max_output_tokens,
+            response_format={
+                "type": "json_schema",
+                "json_schema": {"name": "commentary_draft", "schema": RESPONSE_SCHEMA},
+            },
+        )
+
+        choice = response.choices[0] if response.choices else None
+        if choice is None or not is_publishable(choice.finish_reason):
+            return None
+
+        draft = parse_draft(choice.message.content)
+        if draft is None:
+            return None
+
+        usage = read_usage(response.usage)
+        return Commentary(
+            text=draft.text,
+            importance=draft.importance,
+            model=self._settings.model,
+            usage=usage,
+            cost_usd=cost_usd(
+                usage.input_tokens,
+                usage.output_tokens,
+                usage.thinking_tokens,
+                self._settings.price,
+            ),
+        )
