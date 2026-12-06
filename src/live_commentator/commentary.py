@@ -1,4 +1,5 @@
 from dataclasses import dataclass
+from typing import Protocol
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
@@ -12,6 +13,12 @@ class Commentary:
     model: str
     usage: TokenUsage
     cost_usd: float
+
+
+class Commentator(Protocol):
+    def comment_on(
+        self, event: str, max_output_tokens: int = 200
+    ) -> Commentary | None: ...
 
 
 class CommentaryDraft(BaseModel):
