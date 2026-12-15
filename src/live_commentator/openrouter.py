@@ -55,6 +55,16 @@ def read_usage(usage: CompletionUsage | None) -> TokenUsage:
     )
 
 
+def read_cost(usage: CompletionUsage | None) -> float | None:
+    if usage is None or usage.model_extra is None:
+        return None
+
+    cost = usage.model_extra.get("cost")
+    if isinstance(cost, (int, float)):
+        return float(cost)
+    return None
+
+
 class OpenRouterCommentator:
     def __init__(self, client: OpenAI, settings: OpenRouterSettings) -> None:
         self._client = client
@@ -83,15 +93,19 @@ class OpenRouterCommentator:
             return None
 
         usage = read_usage(response.usage)
+        # Actual charge from OpenRouter; estimate from configured prices if absent
+        cost = read_cost(response.usage)
+        if cost is None:
+            cost = cost_usd(
+                usage.input_tokens,
+                usage.output_tokens,
+                usage.thinking_tokens,
+                self._settings.price,
+            )
         return Commentary(
             text=draft.text,
             importance=draft.importance,
             model=self._settings.model,
             usage=usage,
-            cost_usd=cost_usd(
-                usage.input_tokens,
-                usage.output_tokens,
-                usage.thinking_tokens,
-                self._settings.price,
-            ),
+            cost_usd=cost,
         )
