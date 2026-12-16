@@ -4,8 +4,12 @@ from dataclasses import dataclass
 from openai import OpenAI
 from openai.types import CompletionUsage
 
-from live_commentator.commentary import Commentary, parse_draft
-from live_commentator.gemini import RESPONSE_SCHEMA, SYSTEM_INSTRUCTION
+from live_commentator.commentary import (
+    RESPONSE_SCHEMA,
+    SYSTEM_INSTRUCTION,
+    Commentary,
+    parse_draft,
+)
 from live_commentator.pricing import ModelPrice, TokenUsage, cost_usd
 
 OPENROUTER_BASE_URL = "https://openrouter.ai/api/v1"

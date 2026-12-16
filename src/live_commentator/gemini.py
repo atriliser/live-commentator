@@ -4,15 +4,13 @@ from dataclasses import dataclass
 from google import genai
 from google.genai import types
 
-from live_commentator.commentary import Commentary, CommentaryDraft, parse_draft
-from live_commentator.pricing import ModelPrice, TokenUsage, cost_usd
-
-SYSTEM_INSTRUCTION = (
-    "You are a live football commentator. "
-    "Comment on the match event and rate its importance. "
-    "Write exactly one sentence, at most 25 words."
+from live_commentator.commentary import (
+    RESPONSE_SCHEMA,
+    SYSTEM_INSTRUCTION,
+    Commentary,
+    parse_draft,
 )
-RESPONSE_SCHEMA = CommentaryDraft.model_json_schema()
+from live_commentator.pricing import ModelPrice, TokenUsage, cost_usd
 
 
 @dataclass(frozen=True)
