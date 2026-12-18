@@ -14,6 +14,11 @@ def sample_events_path() -> Path:
 
 
 @pytest.fixture
+def sample_goals_path() -> Path:
+    return Path(__file__).parent / "fixtures" / "shot_goal_8658.json"
+
+
+@pytest.fixture
 def sample_events(sample_events_path: Path) -> list[StatsBombEvent]:
     return load_events(sample_events_path)
 

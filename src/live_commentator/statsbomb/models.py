@@ -2,7 +2,7 @@ from typing import Annotated, Any
 
 from pydantic import BaseModel, ConfigDict, Discriminator, Field, Tag
 
-KNOWN_EVENT_TYPES = {"Starting XI", "Pass"}
+KNOWN_EVENT_TYPES = {"Starting XI", "Pass", "Shot"}
 
 
 class StatsBombModel(BaseModel):
@@ -65,6 +65,16 @@ class PassEvent(BaseEvent):
     pass_: PassDetails = Field(alias="pass")
 
 
+class ShotDetails(StatsBombModel):
+    outcome: IdName
+    type: IdName
+
+
+class ShotEvent(BaseEvent):
+    player: IdName
+    shot: ShotDetails
+
+
 def event_type_name(v: Any) -> str | None:
     if isinstance(v, BaseEvent):
         return v.type.name
@@ -92,6 +102,7 @@ def event_tag(v: Any) -> str | None:
 StatsBombEvent = Annotated[
     Annotated[PassEvent, Tag("Pass")]
     | Annotated[StartingXIEvent, Tag("Starting XI")]
+    | Annotated[ShotEvent, Tag("Shot")]
     | Annotated[BaseEvent, Tag("other")],
     Discriminator(event_tag),
 ]
