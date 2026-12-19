@@ -1,4 +1,7 @@
-from live_commentator.statsbomb.models import BaseEvent, ShotEvent
+"""Decide which match events are worth an LLM commentary."""
+
+from live_commentator.score import is_goal
+from live_commentator.statsbomb.models import BaseEvent
 
 # Base importance (1-5) for event types we comment on.
 # A type missing from this table is never commented on
@@ -38,7 +41,7 @@ class EventFilter:
             self._announced.add(key)
             return base
 
-        if isinstance(event, ShotEvent) and event.shot.outcome.name == "Goal":
+        if is_goal(event):
             return GOAL_IMPORTANCE
 
         return base
