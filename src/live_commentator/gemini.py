@@ -55,8 +55,11 @@ class GeminiCommentator:
         self._client = client
         self._settings = settings
 
-    def comment_on(self, event: str, max_output_tokens: int = 200) -> Commentary | None:
-        response = self._client.models.generate_content(
+    async def comment_on(
+        self, event: str, max_output_tokens: int = 200
+    ) -> Commentary | None:
+        # .aio is the async twin of the same client: awaiting frees the event loop
+        response = await self._client.aio.models.generate_content(
             model=self._settings.model,
             contents=event,
             config=types.GenerateContentConfig(

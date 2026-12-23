@@ -16,7 +16,7 @@ class Commentary:
 
 
 class Commentator(Protocol):
-    def comment_on(
+    async def comment_on(
         self, event: str, max_output_tokens: int = 200
     ) -> Commentary | None: ...
 

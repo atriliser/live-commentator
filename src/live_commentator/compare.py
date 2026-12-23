@@ -1,3 +1,4 @@
+import asyncio
 import statistics
 import time
 from dataclasses import dataclass
@@ -9,7 +10,7 @@ from live_commentator.gemini import GeminiCommentator, load_gemini_settings
 from live_commentator.openrouter import (
     OpenRouterCommentator,
     OpenRouterSettings,
-    create_openrouter_client,
+    create_async_openrouter_client,
 )
 from live_commentator.pricing import ModelPrice
 
@@ -35,15 +36,15 @@ def build_candidates() -> list[tuple[str, Commentator]]:
     candidates: list[tuple[str, Commentator]] = [
         (gemini_settings.model, GeminiCommentator(genai.Client(), gemini_settings))
     ]
-    client = create_openrouter_client()
+    client = create_async_openrouter_client()
     for settings in OPENROUTER_MODELS:
         candidates.append((settings.model, OpenRouterCommentator(client, settings)))
     return candidates
 
 
-def measure(commentator: Commentator) -> Run:
+async def measure(commentator: Commentator) -> Run:
     start = time.perf_counter()
-    result = commentator.comment_on(EVENT)
+    result = await commentator.comment_on(EVENT)
     return Run(seconds=time.perf_counter() - start, result=result)
 
 
@@ -65,17 +66,17 @@ def print_summary(name: str, runs: list[Run]) -> None:
     )
 
 
-def main() -> None:
+async def main() -> None:
     candidates = build_candidates()
     runs: dict[str, list[Run]] = {name: [] for name, _ in candidates}
 
     for run_number in range(1, RUNS + 1):
         for name, commentator in candidates:
-            run = measure(commentator)
+            run = await measure(commentator)
             runs[name].append(run)
             text = run.result.text if run.result is not None else None
             print(f"run {run_number} {name}: {run.seconds:.2f}s {text!r}")
-            time.sleep(PAUSE_SECONDS)
+            await asyncio.sleep(PAUSE_SECONDS)
 
     print()
     for name, model_runs in runs.items():
@@ -83,4 +84,4 @@ def main() -> None:
 
 
 if __name__ == "__main__":
-    main()
+    asyncio.run(main())

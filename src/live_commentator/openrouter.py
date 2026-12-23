@@ -1,7 +1,7 @@
 import os
 from dataclasses import dataclass
 
-from openai import OpenAI
+from openai import AsyncOpenAI, OpenAI
 from openai.types import CompletionUsage
 
 from live_commentator.commentary import (
@@ -32,7 +32,15 @@ def load_openrouter_settings() -> OpenRouterSettings:
 
 
 def create_openrouter_client() -> OpenAI:
+    """Sync client for one-off scripts and diagnostics."""
     return OpenAI(
+        base_url=OPENROUTER_BASE_URL, api_key=os.environ["OPENROUTER_API_KEY"]
+    )
+
+
+def create_async_openrouter_client() -> AsyncOpenAI:
+    """Async client for OpenRouterCommentator and the commentator service."""
+    return AsyncOpenAI(
         base_url=OPENROUTER_BASE_URL, api_key=os.environ["OPENROUTER_API_KEY"]
     )
 
@@ -70,12 +78,14 @@ def read_cost(usage: CompletionUsage | None) -> float | None:
 
 
 class OpenRouterCommentator:
-    def __init__(self, client: OpenAI, settings: OpenRouterSettings) -> None:
+    def __init__(self, client: AsyncOpenAI, settings: OpenRouterSettings) -> None:
         self._client = client
         self._settings = settings
 
-    def comment_on(self, event: str, max_output_tokens: int = 200) -> Commentary | None:
-        response = self._client.chat.completions.create(
+    async def comment_on(
+        self, event: str, max_output_tokens: int = 200
+    ) -> Commentary | None:
+        response = await self._client.chat.completions.create(
             model=self._settings.model,
             messages=[
                 {"role": "system", "content": SYSTEM_INSTRUCTION},
