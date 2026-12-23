@@ -48,3 +48,18 @@ def test_score_counts_shots_and_own_goals(
 
 def test_team_without_goals_has_zero() -> None:
     assert ScoreTracker().goals("France") == 0
+
+
+def test_score_line_shows_both_teams(
+    make_event: Callable[..., BaseEvent], goal_shot: ShotEvent
+) -> None:
+    tracker = ScoreTracker()
+
+    tracker.update(make_event("Starting XI", team="France"))
+    assert tracker.score_line() is None  # only one team is known so far
+
+    tracker.update(make_event("Starting XI", team="Croatia"))
+    assert tracker.score_line() == "France 0 - 0 Croatia"
+
+    tracker.update(goal_shot)  # Perisic scores for Croatia
+    assert tracker.score_line() == "France 0 - 1 Croatia"
