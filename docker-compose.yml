@@ -23,23 +23,22 @@ services:
       timeout: 5s
       retries: 15
 
+  # 1. One-off job: creates both topics, then exits
   kafka-init:
     image: apache/kafka:4.3.1
     depends_on:
       kafka:
         condition: service_healthy
-    entrypoint: ["/opt/kafka/bin/kafka-topics.sh"]
+    entrypoint: ["/bin/bash", "-c"]
     command:
-      - "--bootstrap-server"
-      - "kafka:19092"
-      - "--create"
-      - "--if-not-exists"
-      - "--topic"
-      - "match-events"
-      - "--partitions"
-      - "3"
-      - "--replication-factor"
-      - "1"
+      - >-
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092
+        --create --if-not-exists --topic match-events
+        --partitions 3 --replication-factor 1
+        &&
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:19092
+        --create --if-not-exists --topic match-commentary
+        --partitions 3 --replication-factor 1
 
   api:
     build: .
@@ -47,6 +46,18 @@ services:
       - "8000:8000"
     environment:
       KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+
+  # 2. Reads match-events, calls the LLM, writes match-commentary
+  commentator:
+    build: .
+    command: ["python", "-m", "live_commentator.commentator_app"]
+    env_file: .env
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:19092
+      COMMENTATOR_PROVIDER: openrouter
     depends_on:
       kafka-init:
         condition: service_completed_successfully
@@ -59,6 +70,9 @@ services:
       REPLAY_START_DELAY_SECONDS: "15"
     volumes:
       - ./data:/app/data:ro
+    # 3. Start only after both readers are up
     depends_on:
       api:
+        condition: service_started
+      commentator:
         condition: service_started
