@@ -38,15 +38,23 @@ def test_substitution(make_event: Callable[..., BaseEvent]) -> None:
 
 def test_half_start(make_event: Callable[..., BaseEvent]) -> None:
     assert describe_event(make_event("Half Start", period=2), SCORE) == (
-        "Start of half 2. Score: France 1 - 1 Croatia."
+        "The second half begins. Score: France 1 - 1 Croatia."
     )
 
 
-def test_half_end(make_event: Callable[..., BaseEvent]) -> None:
+def test_first_half_end_is_half_time(make_event: Callable[..., BaseEvent]) -> None:
     assert describe_event(make_event("Half End", period=1), SCORE) == (
-        "End of half 1. Score: France 1 - 1 Croatia."
+        "Half-time, the first half is over. Score: France 1 - 1 Croatia."
+    )
+
+
+def test_second_half_end_is_full_time(make_event: Callable[..., BaseEvent]) -> None:
+    assert describe_event(make_event("Half End", period=2), SCORE) == (
+        "Full-time whistle, the second half is over. Score: France 1 - 1 Croatia."
     )
 
 
 def test_without_score(make_event: Callable[..., BaseEvent]) -> None:
-    assert describe_event(make_event("Half Start"), None) == "Start of half 1."
+    assert (
+        describe_event(make_event("Half Start"), None) == "Kick-off, the match begins."
+    )
