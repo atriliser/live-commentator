@@ -1,7 +1,7 @@
 import asyncio
 import logging
 
-from live_commentator.messages import MatchEventMessage
+from live_commentator.feed import FeedItem
 
 SUBSCRIBER_QUEUE_SIZE = 100
 logger = logging.getLogger(__name__)
@@ -9,27 +9,28 @@ logger = logging.getLogger(__name__)
 
 class Broadcaster:
     def __init__(self) -> None:
-        self._subscribers: set[asyncio.Queue[MatchEventMessage]] = set()
+        self._subscribers: set[asyncio.Queue[FeedItem]] = set()
 
-    def subscribe(self) -> asyncio.Queue[MatchEventMessage]:
-        events_queue: asyncio.Queue[MatchEventMessage] = asyncio.Queue(
+    def subscribe(self) -> asyncio.Queue[FeedItem]:
+        feed_queue: asyncio.Queue[FeedItem] = asyncio.Queue(
             maxsize=SUBSCRIBER_QUEUE_SIZE
         )
-        self._subscribers.add(events_queue)
-        return events_queue
+        self._subscribers.add(feed_queue)
+        return feed_queue
 
-    def unsubscribe(self, events_queue: asyncio.Queue[MatchEventMessage]) -> None:
-        self._subscribers.discard(events_queue)
+    def unsubscribe(self, feed_queue: asyncio.Queue[FeedItem]) -> None:
+        self._subscribers.discard(feed_queue)
 
-    async def run(self, source: asyncio.Queue[MatchEventMessage]) -> None:
+    async def run(self, source: asyncio.Queue[FeedItem]) -> None:
         while True:
-            message = await source.get()
+            item = await source.get()
             for subscriber in self._subscribers:
                 try:
-                    subscriber.put_nowait(message)
+                    subscriber.put_nowait(item)
                 except asyncio.QueueFull:
+                    # Only fields that every kind of item has
                     logger.warning(
-                        "Subscriber queue full, dropping event %s of match %s",
-                        message.event.id,
-                        message.match_id,
+                        "Subscriber queue full, dropping %s of match %s",
+                        item.kind,
+                        item.match_id,
                     )

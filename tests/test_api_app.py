@@ -3,7 +3,7 @@ from collections.abc import AsyncGenerator
 from typing import cast
 
 from live_commentator.api_app import broadcaster, match_events
-from live_commentator.messages import MatchEventMessage
+from live_commentator.feed import EventItem, FeedItem
 from live_commentator.statsbomb.models import StatsBombEvent
 
 MATCH_ID = 8658
@@ -12,12 +12,14 @@ MATCH_ID = 8658
 def test_match_events_streams_messages_and_unsubscribes_on_close(
     sample_events: list[StatsBombEvent],
 ) -> None:
-    expected = [MatchEventMessage(match_id=MATCH_ID, event=e) for e in sample_events]
+    expected: list[FeedItem] = [
+        EventItem(match_id=MATCH_ID, event=e) for e in sample_events
+    ]
 
-    async def scenario() -> tuple[list[MatchEventMessage], int, int]:
-        source: asyncio.Queue[MatchEventMessage] = asyncio.Queue()
+    async def scenario() -> tuple[list[FeedItem], int, int]:
+        source: asyncio.Queue[FeedItem] = asyncio.Queue()
         task = asyncio.create_task(broadcaster.run(source))
-        stream = cast(AsyncGenerator[MatchEventMessage, None], match_events(MATCH_ID))
+        stream = cast(AsyncGenerator[FeedItem, None], match_events(MATCH_ID))
 
         first = asyncio.create_task(anext(stream))
         await asyncio.sleep(0)

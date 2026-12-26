@@ -1,8 +1,8 @@
 import asyncio
-from collections.abc import AsyncIterable
+from collections.abc import AsyncIterable, Callable
 from typing import Protocol
 
-from live_commentator.messages import MatchEventMessage
+from live_commentator.feed import FeedItem
 
 
 class Record(Protocol):
@@ -10,8 +10,10 @@ class Record(Protocol):
 
 
 async def consume(
-    consumer: AsyncIterable[Record], queue: asyncio.Queue[MatchEventMessage]
+    consumer: AsyncIterable[Record],
+    decode: Callable[[bytes], FeedItem],
+    queue: asyncio.Queue[FeedItem],
 ) -> None:
-    async for msg in consumer:
-        message = MatchEventMessage.model_validate_json(msg.value)
-        await queue.put(message)
+    """Read one topic. The caller knows the topic, so it also picks the decoder."""
+    async for record in consumer:
+        await queue.put(decode(record.value))
