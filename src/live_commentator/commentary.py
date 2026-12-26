@@ -4,6 +4,7 @@ from typing import Protocol
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from live_commentator.pricing import TokenUsage
+from live_commentator.prompts import load_prompt
 
 
 @dataclass(frozen=True)
@@ -24,17 +25,10 @@ class Commentator(Protocol):
 class CommentaryDraft(BaseModel):
     model_config = ConfigDict(frozen=True)
 
-    text: str = Field(
-        min_length=1,
-        description="One short, energetic sentence of live commentary.",
-    )
+    # Rules live in the prompt; descriptions only name the fields
+    text: str = Field(min_length=1, description="One sentence of live commentary.")
     importance: int = Field(
-        ge=1,
-        le=5,
-        description=(
-            "How important the event is: 1 = routine (pass, ball receipt), "
-            "3 = notable (shot, foul, card), 5 = decisive (goal, red card)."
-        ),
+        ge=1, le=5, description="Importance on the scale from the instructions."
     )
 
 
@@ -48,9 +42,5 @@ def parse_draft(raw: str | None) -> CommentaryDraft | None:
         return None
 
 
-SYSTEM_INSTRUCTION = (
-    "You are a live football commentator. "
-    "Comment on the match event and rate its importance. "
-    "Write exactly one sentence, at most 25 words."
-)
+SYSTEM_INSTRUCTION = load_prompt("commentator_v2")
 RESPONSE_SCHEMA = CommentaryDraft.model_json_schema()
