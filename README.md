@@ -53,7 +53,7 @@ Requirements: Docker with Compose (on macOS, for example, Colima) and an [OpenRo
 
 4. Open http://127.0.0.1:8000/ within 15 seconds: the replay starts after a short delay, and the page shows only what arrives after it connects.
 
-Every start replays the match and calls the LLM about 33 times, which costs about $0.0023 with Claude Haiku 4.5-class pricing set in `.env`.
+Every start replays the match and calls the LLM about 33 times, which costs about $0.0023 with Claude Haiku 5.5.
 
 Stop: `Ctrl+C`, then `docker compose down`.
 
