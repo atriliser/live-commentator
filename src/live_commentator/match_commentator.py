@@ -25,7 +25,7 @@ class MatchCommentator:
         if self._filter.importance(event) is None:
             return None
 
-        text = describe_event(event, self._tracker.score_line())
+        text = describe_event(event, self._tracker)
         try:
             commentary = await self._commentator.comment_on(text)
         except Exception:

@@ -1,6 +1,6 @@
 """Turn a match event and the current score into text for the LLM."""
 
-from live_commentator.score import is_goal
+from live_commentator.score import ScoreTracker, is_goal
 from live_commentator.statsbomb.models import BaseEvent, ShotEvent
 
 # StatsBomb period number -> phrases the LLM cannot confuse
@@ -18,9 +18,19 @@ PERIOD_END_TEXT: dict[int, str] = {
     4: "Extra time is over.",
     5: "The penalty shootout is over.",
 }
+# StatsBomb shot outcome -> what happened, including which side did it
+SHOT_OUTCOME_TEXT: dict[str, str] = {
+    "Saved": "saved by the {opponent} goalkeeper",
+    "Saved to Post": "pushed onto the post by the {opponent} goalkeeper",
+    "Saved Off Target": "going wide, touched by the {opponent} goalkeeper",
+    "Blocked": "blocked by a defender",
+    "Post": "hits the post or the crossbar",
+    "Off T": "misses the goal",
+    "Wayward": "misses the goal by a lot",
+}
 
 
-def describe_event(event: BaseEvent, score_line: str | None) -> str:
+def describe_event(event: BaseEvent, tracker: ScoreTracker) -> str:
     minute = f"{event.minute + 1}'"
     team = event.team.name
     player = event.player.name if event.player is not None else "Unknown player"
@@ -31,7 +41,9 @@ def describe_event(event: BaseEvent, score_line: str | None) -> str:
             text = f"{minute} - {player} ({team}) scores."
         else:
             outcome = event.shot.outcome.name
-            text = f"{minute} - {player} ({team}) shoots, outcome: {outcome}."
+            opponent = tracker.opponent(team) or "opposing"
+            result = SHOT_OUTCOME_TEXT.get(outcome, outcome).format(opponent=opponent)
+            text = f"{minute} - {player} ({team}) shoots: {result}."
     elif type_name == "Own Goal For":
         text = f"{minute} - Own goal, the goal is awarded to {team}."
     elif type_name == "Substitution":
@@ -43,6 +55,7 @@ def describe_event(event: BaseEvent, score_line: str | None) -> str:
     else:
         text = f"{minute} - {type_name} ({team})."
 
+    score_line = tracker.score_line()
     if score_line is not None:
-        text += f" Score: {score_line}."
+        text += f" Score: {score_line}. {tracker.lead_line()}."
     return text

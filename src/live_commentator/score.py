@@ -36,3 +36,18 @@ class ScoreTracker:
             return None
         (first, first_goals), (second, second_goals) = self._goals.items()
         return f"{first} {first_goals} - {second_goals} {second}"
+
+    def lead_line(self) -> str | None:
+        """Who leads and by how much, so that the LLM does not have to subtract."""
+        if len(self._goals) != 2:
+            return None
+        (first, first_goals), (second, second_goals) = self._goals.items()
+        if first_goals == second_goals:
+            return "The teams are level"
+        leader = first if first_goals > second_goals else second
+        return f"{leader} lead by {abs(first_goals - second_goals)}"
+
+    def opponent(self, team: str) -> str | None:
+        """The other team, or None while only one team is known."""
+        others = [name for name in self._goals if name != team]
+        return others[0] if len(others) == 1 else None

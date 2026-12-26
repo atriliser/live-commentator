@@ -42,5 +42,5 @@ def parse_draft(raw: str | None) -> CommentaryDraft | None:
         return None
 
 
-SYSTEM_INSTRUCTION = load_prompt("commentator_v2")
+SYSTEM_INSTRUCTION = load_prompt("commentator_v3")
 RESPONSE_SCHEMA = CommentaryDraft.model_json_schema()

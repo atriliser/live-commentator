@@ -16,5 +16,5 @@ def test_unknown_prompt_fails_loudly() -> None:
         load_prompt("no_such_prompt")
 
 
-def test_commentator_uses_v2() -> None:
-    assert SYSTEM_INSTRUCTION == load_prompt("commentator_v2")
+def test_commentator_uses_v3() -> None:
+    assert SYSTEM_INSTRUCTION == load_prompt("commentator_v3")

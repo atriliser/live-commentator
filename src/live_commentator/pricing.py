@@ -11,9 +11,11 @@ class ModelPrice:
 
 @dataclass(frozen=True)
 class TokenUsage:
-    input_tokens: int
+    input_tokens: int  # all input tokens, including the two cache counters below
     output_tokens: int
     thinking_tokens: int
+    cached_tokens: int = 0  # read from the prompt cache at a discount
+    cache_write_tokens: int = 0  # stored in the prompt cache by this call
 
 
 def cost_usd(

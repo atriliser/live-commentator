@@ -63,3 +63,17 @@ def test_score_line_shows_both_teams(
 
     tracker.update(goal_shot)  # Perisic scores for Croatia
     assert tracker.score_line() == "France 0 - 1 Croatia"
+
+
+def test_lead_line_and_opponent(make_event: Callable[..., BaseEvent]) -> None:
+    tracker = ScoreTracker()
+    tracker.update(make_event("Starting XI", team="France"))
+    assert tracker.lead_line() is None
+    assert tracker.opponent("France") is None
+
+    tracker.update(make_event("Starting XI", team="Croatia"))
+    assert tracker.lead_line() == "The teams are level"
+    assert tracker.opponent("France") == "Croatia"
+
+    tracker.update(make_event("Own Goal For", team="Croatia"))
+    assert tracker.lead_line() == "Croatia lead by 1"
