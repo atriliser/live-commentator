@@ -4,13 +4,14 @@ A multi-agent system for live football commentary.
 
 Historical matches from [StatsBomb Open Data](https://github.com/statsbomb/open-data) are replayed into Kafka as a live feed. The goal (v1.0) is real-time LLM commentary in several languages with triage, critique and translation agents, plus pre-match analysis.
 
-## Status: v0.2
+## Status: v0.3
 
 The LLM comments on the key moments of a match, live in the browser:
 
 - a replayer publishes match events to Kafka at configurable speed;
 - a commentator service picks the key events (goals, shots, substitutions, start and end of each half), asks an LLM for one sentence about each, and publishes it to a separate topic;
 - a FastAPI service streams events and commentary to the browser via Server-Sent Events, with model, tokens and cost for every comment;
+- prompts are versioned text files, and the system prompt is cached, which cuts the cost of a comment by about half;
 - the whole stack starts with one `docker compose up`.
 
 The commentator is a fixed workflow step, not an agent yet: it has no tools and makes no decisions about what to do next.
@@ -53,9 +54,30 @@ Requirements: Docker with Compose (on macOS, for example, Colima) and an [OpenRo
 
 4. Open http://127.0.0.1:8000/ within 15 seconds: the replay starts after a short delay, and the page shows only what arrives after it connects.
 
-Every start replays the match and calls the LLM about 33 times, which costs about $0.0023 with Claude Haiku 5.5.
+Every start replays the match and calls the LLM about 33 times, which costs about $0.0026 with Claude Haiku 5.5.
 
 Stop: `Ctrl+C`, then `docker compose down`.
+
+## Prompt and prompt caching
+
+Prompts live in `src/live_commentator/prompts/`, one file per version. Everything that code can compute (who leads and by how many goals, whose goalkeeper made the save) goes to the LLM as ready text, so the model does not have to work it out.
+
+The system prompt is the same for every event, so it is sent with a cache breakpoint. The event text changes every time and comes after it. All requests share one OpenRouter `session_id`, which keeps them on one provider with a warm cache.
+
+Measured on the 33 key events of the match, Claude Haiku 5.5 via OpenRouter, 2026-12-27:
+
+| Variant | Avg input tokens | Cached input | Cache hits | Avg cost per comment | Cost per match | p50 | p95 |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| No cache | 1450 | 0% | 0 of 33 | $0.0001698 | $0.00560 | 0.94 s | 1.29 s |
+| With cache | 1450 | 76% | 26 of 33 | $0.0000779 | $0.00257 | 0.92 s | 1.14 s |
+
+Caching cuts the cost by 54%. Median latency is practically the same: the prompt is short, so there is little input processing to save. The measurement sends events without pauses. A cache entry lives for 5 minutes after its last use, so a match at real speed has fewer hits.
+
+Reproduce (66 LLM calls, less than $0.01):
+
+```bash
+uv run --env-file .env python -m live_commentator.cache_benchmark
+```
 
 ## Configuration
 
@@ -78,7 +100,8 @@ Kafka has two listeners: `localhost:9092` for clients on the host and `kafka:190
 - The score is kept in memory: restarting `commentator` during a match loses it.
 - Restart `commentator` before replaying the same match again, otherwise the old score continues.
 - A new browser tab does not see earlier events or comments.
-- The LLM sometimes adds details that are not in the event data. There is no critique step yet.
+- The LLM sometimes adds details that are not in the event data, such as how a save was made. There is no critique step yet.
+- Cache counters are read only for OpenRouter; for Gemini they are always 0.
 
 ## Development
 
